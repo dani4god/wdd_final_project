@@ -1,0 +1,50 @@
+/* ===================================
+   Recipe & Meal Planner - 32rem Screen Width
+   =================================== */
+
+@media (min-width: 32rem) {
+    
+    /* Sidebar - Always visible at 32rem */
+    .sidebar {
+        left: 0;
+    }
+    
+    /* Hide mobile controls */
+    .mobile-only {
+        display: none !important;
+    }
+    
+    .sidebar-overlay {
+        display: none !important;
+    }
+    
+    /* Main content shifts right */
+    .main-content {
+        margin-left: 280px;
+        width: calc(100% - 280px);
+    }
+    
+    /* Header */
+    .app-header {
+        padding: 2rem;
+    }
+    
+    .view-title {
+        font-size: 1.75rem;
+    }
+    
+    /* Content */
+    .content-container {
+        padding: 2rem;
+    }
+    
+    /* Categories - 2 columns at 32rem */
+    .categories-container {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 2rem;
+    }
+    
+    .category-card img {
+        height: 200px;
+    }
+}

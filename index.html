@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recipe & Meal Planner</title>
+    <meta name="description" content="Home page Recipe and Meal Planner, plan your meal without stressing your mind about it">
+    <meta name="author" content="Okuku Ogorchukwu Lourentta">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles/home.css">
+    <link rel="stylesheet" href="styles/home-large.css">
+    <script type="module" src="https://unpkg.com/lucide@latest"></script>
+    <script type="module" src="scripts/Appmodule.mjs"></script>
+</head>
+<body class="app-container">
+    
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="sidebar">
+        <!-- Logo/Title -->
+        <div class="sidebar-header">
+            <h1 class="sidebar-logo">
+                <span data-lucide="chef-hat" class="nav-item-icon"></span>
+                Recipe Planner
+            </h1>
+            <button id="close-sidebar-btn" class="mobile-only" style="background:none; border:none; color:var(--sidebar-text); padding:0.5rem; border-radius:9999px; cursor:pointer;">
+                <span data-lucide="x" class="w-6 h-6"></span>
+            </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <div class="sidebar-nav">
+            <button data-view="dashboard" class="nav-item active">
+                <span data-lucide="layout-dashboard" class="nav-item-icon"></span>
+                <span>Dashboard</span>
+            </button>
+            <button data-view="recipes" class="nav-item">
+                <span data-lucide="book-open-check" class="nav-item-icon"></span>
+                <span>Recipes</span>
+            </button>
+            <button data-view="meal-plan" class="nav-item">
+                <span data-lucide="calendar" class="nav-item-icon"></span>
+                <span>Meal Plan</span>
+            </button>
+            <button data-view="grocery-list" class="nav-item">
+                <span data-lucide="shopping-cart" class="nav-item-icon"></span>
+                <span>Grocery List</span>
+            </button>
+        </div>
+
+        <!-- Profile/Footer Section (Removed User ID display) -->
+        <div class="sidebar-footer">
+            <button data-view="profile" class="nav-item">
+                <span data-lucide="user" class="nav-item-icon"></span>
+                <span>Profile</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Overlay for mobile sidebar -->
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        <!-- Header for mobile/desktop -->
+        <header class="app-header">
+            <h2 id="view-title" class="view-title">Dashboard</h2>
+            <button id="open-sidebar-btn" class="mobile-only mobile-menu-btn">
+                <span data-lucide="menu" class="w-6 h-6"></span>
+            </button>
+        </header>
+
+        <!-- View Content Containers -->
+        <div id="content-container" class="content-container">
+            <!-- Dashboard View -->
+            <section id="dashboard-view" data-view-content class="content-card">
+                <h3 class="card-title">Welcome Back!</h3>
+                <p style="font-size: 1.125rem;">Use the navigation to plan your meals, find new recipes, and create your grocery list.</p>
+                <div class="accent-message">
+                    <p style="font-weight: bold;">Next Step: Try out the Recipes view!</p>
+                    <p>Go to the <strong>Recipes</strong> view and click a food category to see actual recipes fetched using the Spoonacular API.</p>
+                </div>
+            </section>
+
+            <!-- Recipes View - Where we display categories from API -->
+            <section id="recipes-view" data-view-content class="content-card" style="display:none;">
+                <h3 id="recipes-title" class="card-title">Recipe Categories</h3>
+                
+                <!-- Search Bar -->
+                <div class="search-bar-group">
+                    <span data-lucide="search" class="search-icon"></span>
+                    <input type="text" id="recipe-search" placeholder="Search recipes..." class="search-input">
+                </div>
+
+                <!-- 1. Categories Grid (Initial State) -->
+                <div id="categories-grid" class="categories-container">
+                    <div class="spinner" id="category-loader"></div>
+                    <p id="category-error" class="error-message">Error loading categories. Please try again.</p>
+                    <!-- Categories will be inserted here by JavaScript -->
+                </div>
+
+                <!-- 2. Recipes List (Hidden State) -->
+                <div id="recipes-list" class="content-card" style="display:none; padding: 0;">
+                    <button id="back-to-categories" class="nav-item" style="background-color: var(--primary-green); color: white; margin-bottom: 1rem; padding: 0.5rem 1rem; width: auto; max-width: 250px;">
+                        <span data-lucide="chevron-left" class="nav-item-icon" style="margin-right: 0.25rem;"></span>
+                        Back to Categories
+                    </button>
+                    <div id="recipes-results" class="recipes-container">
+                        <!-- Recipes will be inserted here -->
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Meal Plan View -->
+            <section id="meal-plan-view" data-view-content class="content-card" style="display:none;">
+                <h3 class="card-title">Meal Plan</h3>
+                <p style="font-size: 1.125rem; color:#6c757d;">This view will contain the drag-and-drop calendar for planning meals (Week 6).</p>
+            </section>
+
+            <!-- Grocery List View -->
+            <section id="grocery-list-view" data-view-content class="content-card" style="display:none;">
+                <h3 class="card-title">Grocery List</h3>
+                <p style="font-size: 1.125rem; color:#6c757d;">This list will be auto-compiled from selected recipes (Week 6).</p>
+            </section>
+
+            <!-- Profile View -->
+            <section id="profile-view" data-view-content class="content-card" style="display:none;">
+                <h3 class="card-title">User Profile</h3>
+                <p style="font-size: 1.125rem; color:#6c757d;">Future home for dietary filters and user settings.</p>
+            </section>
+        </div>
+    </main>
+</body>
+</html>
