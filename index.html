@@ -47,7 +47,7 @@
             </button>
         </div>
 
-        <!-- Profile/Footer Section (Removed User ID display) -->
+        <!-- Profile/Footer Section -->
         <div class="sidebar-footer">
             <button data-view="profile" class="nav-item">
                 <span data-lucide="user" class="nav-item-icon"></span>
@@ -75,26 +75,26 @@
             <section id="dashboard-view" data-view-content class="content-card">
                 <h3 class="card-title">Welcome Back!</h3>
                 <p style="font-size: 1.125rem;">Use the navigation to plan your meals, find new recipes, and create your grocery list.</p>
-                <div class="accent-message">
-                    <p style="font-weight: bold;">Next Step: Try out the Recipes view!</p>
-                    <p>Go to the <strong>Recipes</strong> view and click a food category to see actual recipes fetched using the Spoonacular API.</p>
+                <div class="accent-message" style="border-left: 4px solid var(--accent-orange); padding-left: 1rem; margin-top: 1rem; background-color: #fff8e1; border-radius: 0.3rem;">
+                    <p style="font-weight: bold; margin-bottom: 0;">Week 6 Feature Complete!</p>
+                    <p style="margin-top: 0.25rem;">Navigate to **Recipes**, click a card to see details, then click **'Add to Meal Plan'** to schedule it on the calendar.</p>
                 </div>
             </section>
 
             <!-- Recipes View - Where we display categories from API -->
-            <section id="recipes-view" data-view-content class="content-card" style="display:none;">
+            <section id="recipes-view" data-view-content class="content-card">
                 <h3 id="recipes-title" class="card-title">Recipe Categories</h3>
                 
                 <!-- Search Bar -->
                 <div class="search-bar-group">
                     <span data-lucide="search" class="search-icon"></span>
-                    <input type="text" id="recipe-search" placeholder="Search recipes..." class="search-input">
+                    <input type="text" id="recipe-search" placeholder="Search recipes by name or ingredient..." class="search-input">
                 </div>
 
                 <!-- 1. Categories Grid (Initial State) -->
                 <div id="categories-grid" class="categories-container">
                     <div class="spinner" id="category-loader"></div>
-                    <p id="category-error" class="error-message">Error loading categories. Please try again.</p>
+                    <p id="category-error" class="error-message" style="display:none;">Error loading categories. Please try again.</p>
                     <!-- Categories will be inserted here by JavaScript -->
                 </div>
 
@@ -113,14 +113,18 @@
 
             <!-- Meal Plan View -->
             <section id="meal-plan-view" data-view-content class="content-card" style="display:none;">
-                <h3 class="card-title">Meal Plan</h3>
-                <p style="font-size: 1.125rem; color:#6c757d;">This view will contain the drag-and-drop calendar for planning meals (Week 6).</p>
+                <h3 class="card-title">Weekly Meal Plan</h3>
+                <p style="font-size: 1rem; color:#6c757d;">Click an empty slot after selecting a recipe to add it to your plan.</p>
+                
+                <div id="calendar-grid" class="calendar-grid">
+                    <!-- Calendar structure will be rendered here by UI.renderCalendar() -->
+                </div>
             </section>
 
             <!-- Grocery List View -->
             <section id="grocery-list-view" data-view-content class="content-card" style="display:none;">
                 <h3 class="card-title">Grocery List</h3>
-                <p style="font-size: 1.125rem; color:#6c757d;">This list will be auto-compiled from selected recipes (Week 6).</p>
+                <p style="font-size: 1.125rem; color:#6c757d;">This list will be auto-compiled from selected recipes (Week 7).</p>
             </section>
 
             <!-- Profile View -->
@@ -129,6 +133,21 @@
                 <p style="font-size: 1.125rem; color:#6c757d;">Future home for dietary filters and user settings.</p>
             </section>
         </div>
+
     </main>
+
+    <!-- RECIPE DETAIL VIEW (Off-Screen Modal/Container) -->
+    <div id="recipe-details-container" class="recipe-details-container">
+        <header class="detail-header">
+            <button id="close-details-btn" style="background:none; border:none; padding:0.5rem; cursor:pointer; color:var(--text-black);">
+                <span data-lucide="x" class="w-6 h-6"></span>
+            </button>
+        </header>
+        <div id="recipe-details-content" class="detail-content">
+            <!-- Recipe details will be dynamically loaded here -->
+            <div class="spinner"></div>
+        </div>
+    </div>
+
 </body>
 </html>

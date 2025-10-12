@@ -16,7 +16,10 @@ export const elements = {
     recipesResults: document.getElementById('recipes-results'),
     recipesTitle: document.getElementById('recipes-title'),
     backToCategoriesBtn: document.getElementById('back-to-categories'),
-    // Note: recipe-search element is handled directly in app.js
+    recipeDetailsContainer: document.getElementById('recipe-details-container'),
+    recipeDetailsContent: document.getElementById('recipe-details-content'),
+    calendarGrid: document.getElementById('calendar-grid'), // NEW
+    recipeSearch: document.getElementById('recipe-search'),
 };
 
 /**
@@ -39,8 +42,13 @@ export function switchView(viewName) {
     
     if (viewName === 'recipes') {
         showCategoriesGrid();
+    } else if (viewName === 'meal-plan') {
+        // Initialize or re-render the calendar when switching to meal plan view
+        renderCalendar();
     }
 
+    // Hide recipe details and sidebar when changing views
+    toggleRecipeDetails(false);
     hideSidebar();
 }
 
@@ -59,15 +67,19 @@ export function showCategoriesGrid() {
     elements.categoriesGrid.style.display = 'grid'; 
     elements.recipesList.style.display = 'none';    
     elements.categoryError.style.display = 'none';
+    elements.recipeSearch.value = ''; // Clear search when returning to categories
+    toggleRecipeDetails(false); // Ensure details are hidden
 }
 
-function showRecipesListView(categoryName) {
+export function showRecipesListView(categoryName) {
     elements.recipesTitle.textContent = `${categoryName} Recipes`;
     elements.categoriesGrid.style.display = 'none'; 
     elements.recipesList.style.display = 'block';   
     elements.categoryError.style.display = 'none';
+    toggleRecipeDetails(false); // Ensure details are hidden
 }
 
+// --- CATEGORY LOADING ---
 export async function loadInitialCategories() {
     elements.categoryLoader.style.display = 'block';
     elements.categoryError.style.display = 'none';
@@ -107,17 +119,19 @@ function renderCategories(categories) {
     showCategoriesGrid();
 }
 
-export async function loadRecipes(category) {
-    showRecipesListView(category);
+// --- RECIPE LIST LOADING ---
+export async function loadRecipes(query, isCategory = true) {
+    const title = isCategory ? `${query} Recipes` : `Search Results for "${query}"`;
+    showRecipesListView(title);
     elements.recipesResults.innerHTML = '<div class="spinner"></div>';
 
     try {
-        const data = await API.fetchRecipesByCategory(category);
+        const data = await API.fetchRecipesByCategory(query);
 
         if (data && data.results && data.results.length > 0) {
             renderRecipes(data.results);
         } else {
-            elements.recipesResults.innerHTML = '<p style="text-align: center; padding: 2rem; color: #888;">No recipes found for this category.</p>';
+            elements.recipesResults.innerHTML = '<p style="text-align: center; padding: 2rem; color: #888;">No recipes found for this query.</p>';
         }
     } catch (error) {
         console.error("Failed to fetch recipes:", error);
@@ -155,4 +169,140 @@ function renderRecipes(recipes) {
     });
     // @ts-ignore
     lucide.createIcons(); // Re-initialize icons for new content
+}
+
+// --- RECIPE DETAIL VIEW (NEW) ---
+
+/**
+ * Renders the full details of a single recipe into the dedicated details container.
+ * @param {object} recipe - The detailed recipe object from Spoonacular API.
+ */
+export function renderRecipeDetails(recipe) {
+    const content = elements.recipeDetailsContent;
+    content.innerHTML = ''; // Clear previous content
+
+    const ingredientsList = recipe.extendedIngredients.map(ing => 
+        `<li>${ing.original}</li>`
+    ).join('');
+
+    // Safely extract instructions, handling null or missing fields
+    let instructionsHtml = '';
+    if (recipe.instructions) {
+        // Simple HTML string clean-up for the instructions (Spoonacular often returns HTML)
+        const instructionsText = recipe.instructions
+            .replace(/<\/?ol>/g, '')
+            .replace(/<\/?li>/g, '<li>')
+            .replace(/<\/?b>/g, '<b>')
+            .replace(/<\/?a[^>]*>/g, '');
+        instructionsHtml = instructionsText;
+    } else if (recipe.analyzedInstructions && recipe.analyzedInstructions.length > 0) {
+        // Fallback to step-by-step list
+        instructionsHtml = `<ol>${recipe.analyzedInstructions[0].steps.map(step => `<li>${step.step}</li>`).join('')}</ol>`;
+    } else {
+        instructionsHtml = '<p>Instructions are currently unavailable for this recipe.</p>';
+    }
+
+    content.innerHTML = `
+        <img src="${recipe.image || 'https://placehold.co/400x300/cccccc/333333?text=Recipe'}" 
+             alt="${recipe.title}" class="detail-image">
+        <h2 class="detail-title">${recipe.title}</h2>
+        
+        <div class="detail-meta">
+            <span>
+                <span data-lucide="clock" class="w-4 h-4"></span>
+                ${recipe.readyInMinutes || 'N/A'} min
+            </span>
+            <span>
+                <span data-lucide="users" class="w-4 h-4"></span>
+                ${recipe.servings || 'N/A'} servings
+            </span>
+            <span>
+                <span data-lucide="heart" class="w-4 h-4"></span>
+                ${recipe.aggregateLikes || '0'} likes
+            </span>
+        </div>
+
+        <div class="detail-tabs">
+            <button class="detail-tab active" data-tab="ingredients">Ingredients</button>
+            <button class="detail-tab" data-tab="instructions">Instructions</button>
+            <button class="detail-tab" data-tab="summary">Summary</button>
+        </div>
+
+        <div id="ingredients-panel" class="detail-panel active-panel">
+            <h4 style="margin-top: 0;">Ingredients (${recipe.extendedIngredients.length})</h4>
+            <ul class="detail-list">${ingredientsList}</ul>
+        </div>
+        
+        <div id="instructions-panel" class="detail-panel">
+            <h4 style="margin-top: 0;">Preparation Steps</h4>
+            <div class="instructions-content">${instructionsHtml}</div>
+        </div>
+
+        <div id="summary-panel" class="detail-panel">
+            <h4 style="margin-top: 0;">Summary</h4>
+            <p>${recipe.summary ? recipe.summary.replace(/<\/?b>/g, '<b>').replace(/<\/?a[^>]*>/g, '') : 'No summary available.'}</p>
+        </div>
+
+        <button class="add-to-meal-btn" data-recipe-id="${recipe.id}" data-recipe-title="${recipe.title}">
+            <span data-lucide="calendar-plus" class="w-5 h-5"></span> Add to Meal Plan
+        </button>
+    `;
+    // @ts-ignore
+    lucide.createIcons(); // Re-initialize icons
+    toggleRecipeDetails(true);
+}
+
+/**
+ * Toggles the visibility and transition of the recipe details container. (NEW)
+ * @param {boolean} show - True to show, False to hide.
+ */
+export function toggleRecipeDetails(show) {
+    if (show) {
+        elements.recipeDetailsContainer.classList.add('active');
+        document.body.style.overflow = 'hidden'; // Prevent scrolling background
+    } else {
+        elements.recipeDetailsContainer.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+}
+
+// --- CALENDAR VIEW (NEW) ---
+
+/**
+ * Renders the basic static structure for the meal planning calendar.
+ */
+export function renderCalendar() {
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    
+    // Clear existing content
+    elements.calendarGrid.innerHTML = '';
+
+    // Create a row for the day headers
+    const headerRow = document.createElement('div');
+    headerRow.className = 'calendar-row header-row';
+    days.forEach(day => {
+        headerRow.innerHTML += `<div class="calendar-cell header-cell">${day}</div>`;
+    });
+    elements.calendarGrid.appendChild(headerRow);
+
+    // Create placeholders for meal slots (e.g., 3 meals per day)
+    const mealTimes = ['Breakfast', 'Lunch', 'Dinner'];
+
+    mealTimes.forEach(meal => {
+        const mealRow = document.createElement('div');
+        mealRow.className = 'calendar-row meal-row';
+        
+        days.forEach(day => {
+            const cellId = `${day.toLowerCase()}-${meal.toLowerCase()}`;
+            mealRow.innerHTML += `
+                <div class="calendar-cell meal-cell" id="${cellId}" data-day="${day}" data-meal="${meal}">
+                    <div class="meal-label">${meal}</div>
+                    <div class="meal-slot">
+                        <p class="meal-placeholder">Tap to add...</p>
+                    </div>
+                </div>
+            `;
+        });
+        elements.calendarGrid.appendChild(mealRow);
+    });
 }

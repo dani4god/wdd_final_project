@@ -9,6 +9,10 @@ async function fetchWithBackoff(url, retries = 3, delay = 1000) {
         try {
             const response = await fetch(url);
             if (!response.ok) {
+                // If it's a 402 error (Payment Required / API quota exceeded), throw immediately
+                if (response.status === 402) {
+                    throw new Error("API Quota Exceeded. Please check your Spoonacular API key.");
+                }
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
             return await response.json();
@@ -33,7 +37,17 @@ export async function fetchCategories() {
  * @param {string} category - The meal category name (e.g., 'Chicken').
  */
 export async function fetchRecipesByCategory(category) {
+    // Note: We use complexSearch to get the ID and basic info first.
     const url = `https://api.spoonacular.com/recipes/complexSearch?apiKey=${Config.SPOONACULAR_API_KEY}&query=${category}&number=12&addRecipeInformation=true&limitLicense=true`;
+    return await fetchWithBackoff(url);
+}
+
+/**
+ * Fetches detailed recipe information by ID. (NEW)
+ * @param {number} id - The unique ID of the recipe.
+ */
+export async function fetchRecipeDetails(id) {
+    const url = `https://api.spoonacular.com/recipes/${id}/information?apiKey=${Config.SPOONACULAR_API_KEY}&includeNutrition=false`;
     return await fetchWithBackoff(url);
 }
 
