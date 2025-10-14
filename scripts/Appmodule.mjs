@@ -1,19 +1,97 @@
 import * as UI from './UImodule.mjs';
-import * as API from './Apimodule.mjs'
-// Note: We don't need to import API here, as UI module handles that dependency.
+import * as API from './Apimodule.mjs';
+import { initializeApp } from 'firebase/app';
+import { firebaseConfig, appId as configAppId } from './Config.mjs';
+import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
+import { 
+    getFirestore, 
+    collection, 
+    doc, 
+    addDoc, 
+    deleteDoc, 
+    onSnapshot,
+    serverTimestamp,
+    setLogLevel 
+} from 'firebase/firestore';
 
-/**
- * Attaches all necessary event listeners (navigation, mobile menu, category clicks).
- */
+let db = null;
+let auth = null;
+let userId = null;
+let appId = null;
+let isAuthReady = false;
 let currentRecipeToAdd = null;
 
+// --- FIRESTORE HELPERS ---
+
+function getMealsCollectionRef() {
+    if (!db || !userId || !appId) return null;
+    return collection(db, `artifacts/${appId}/users/${userId}/meals`);
+}
+
+async function saveMealToFirestore(meal) {
+    const colRef = getMealsCollectionRef();
+    if (!colRef) return UI.alertUser("Error: Database not ready.");
+
+    const newMeal = {
+        recipeId: meal.id, 
+        title: meal.title,
+        day: meal.day,
+        meal: meal.meal,
+        timestamp: serverTimestamp()
+    };
+
+    try {
+        await addDoc(colRef, newMeal);
+        UI.alertUser(`Successfully added "${meal.title}" to ${meal.day}'s ${meal.meal}!`);
+    } catch (error) {
+        console.error("Error saving meal to Firestore:", error);
+        UI.alertUser("Error saving meal plan. Check console for details.");
+    }
+}
+
+async function deleteMealFromFirestore(firestoreId, title) {
+    const colRef = getMealsCollectionRef();
+    if (!colRef) return UI.alertUser("Error: Database not ready for deletion.");
+
+    try {
+        const docRef = doc(colRef, firestoreId);
+        await deleteDoc(docRef);
+        UI.alertUser(`${title} removed from plan.`);
+    } catch (error) {
+        console.error("Error deleting meal from Firestore:", error);
+        UI.alertUser("Error deleting meal. Check console for details.");
+    }
+}
+
+function streamMeals() {
+    const colRef = getMealsCollectionRef();
+    if (!colRef) return console.warn("Firestore not initialized for streaming.");
+
+    onSnapshot(colRef, (snapshot) => {
+        const meals = [];
+        snapshot.forEach((doc) => {
+            meals.push({
+                firestoreId: doc.id,
+                ...doc.data()
+            });
+        });
+        
+        UI.renderCalendar(meals);
+        
+    }, (error) => {
+        console.error("Error streaming meal data:", error);
+        UI.alertUser("Failed to load real-time meal plan.");
+    });
+}
+
+// --- EVENT LISTENERS ---
 
 function setupEventListeners() {
     const { 
         navButtons, openSidebarBtn, closeSidebarBtn, sidebarOverlay, 
         backToCategoriesBtn, categoriesGrid, recipesResults, 
         recipeDetailsContainer, recipeDetailsContent, recipeSearch,
-        calendarGrid // Added reference to the calendar container
+        calendarGrid
     } = UI.elements;
 
     // --- Core Navigation ---
@@ -35,7 +113,7 @@ function setupEventListeners() {
     // --- Recipes View Handlers ---
     backToCategoriesBtn.addEventListener('click', UI.showCategoriesGrid);
 
-    // Category Click Listener (Delegated)
+    // Category Click Listener
     categoriesGrid.addEventListener('click', (e) => {
         const categoryCard = e.target.closest('.category-card');
         if (categoryCard) {
@@ -46,19 +124,19 @@ function setupEventListeners() {
         }
     });
 
-    // Recipe Search Input Listener (Added check for existence)
+    // Recipe Search Input Listener
     if (recipeSearch) {
         recipeSearch.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') {
                 const query = e.target.value.trim();
                 if (query) {
-                    UI.loadRecipes(query, false); // load as search results
+                    UI.loadRecipes(query, false);
                 }
             }
         });
     }
 
-    // Recipe Card Click Listener (Delegated) - Loads Recipe Details
+    // Recipe Card Click Listener - Loads Recipe Details
     recipesResults.addEventListener('click', async (e) => {
         const recipeCard = e.target.closest('.recipe-card');
         if (recipeCard) {
@@ -66,10 +144,9 @@ function setupEventListeners() {
             const recipeTitle = recipeCard.querySelector('.recipe-title').textContent;
             
             recipeDetailsContent.innerHTML = '<div class="spinner"></div>';
-            UI.toggleRecipeDetails(true); // Show loader immediately
+            UI.toggleRecipeDetails(true); 
 
             try {
-                // Fetch details and render them
                 const details = await API.fetchRecipeDetails(recipeId);
                 UI.renderRecipeDetails(details);
             } catch (error) {
@@ -93,11 +170,10 @@ function setupEventListeners() {
     recipeDetailsContainer.addEventListener('click', (e) => {
         const tabButton = e.target.closest('.detail-tab');
         if (tabButton) {
-            // Remove active state from all tabs and panels
+            // Tab switching logic
             recipeDetailsContainer.querySelectorAll('.detail-tab').forEach(btn => btn.classList.remove('active'));
             recipeDetailsContainer.querySelectorAll('.detail-panel').forEach(panel => panel.classList.remove('active-panel'));
             
-            // Add active state to selected tab and corresponding panel
             tabButton.classList.add('active');
             const targetPanelId = tabButton.getAttribute('data-tab') + '-panel';
             const targetPanel = document.getElementById(targetPanelId);
@@ -118,97 +194,107 @@ function setupEventListeners() {
             // 2. Close the detail view
             UI.toggleRecipeDetails(false); 
 
-            // 3. Switch to the Meal Plan view (where the user chooses a slot)
+            // 3. Switch to the Meal Plan view 
             UI.switchView('meal-plan');
             
             // 4. Notify the user what to do next 
-            alertUser(`Ready to schedule "${title}". Now, click on a meal slot in the calendar to place it.`);
+            UI.alertUser(`Ready to schedule "${title}". Now, click on a meal slot in the calendar to place it.`);
         }
     });
 
-    // --- Meal Plan View Handlers (Calendar Event Creation) ---
+    // --- Meal Plan View Handlers (Calendar Event Creation/Deletion) ---
     calendarGrid.addEventListener('click', (e) => {
         const mealCell = e.target.closest('.meal-cell');
-        
-        if (mealCell && currentRecipeToAdd) {
-            const day = mealCell.getAttribute('data-day');
-            const meal = mealCell.getAttribute('data-meal');
-            const slot = mealCell.querySelector('.meal-slot');
-            
-            // 1. Create the meal event object (for future Firestore saving)
-            const newMeal = {
-                id: currentRecipeToAdd.id,
-                title: currentRecipeToAdd.title,
-                day: day,
-                meal: meal
-            };
-            
-            // 2. Visually update the slot (Simulates 'creating the event')
-            slot.innerHTML = `
-                <div class="scheduled-meal-item" data-id="${newMeal.id}">
-                    <p class="meal-title-text">${newMeal.title}</p>
-                    <button class="remove-meal-btn" data-id="${newMeal.id}" style="background: none; border: none; padding: 0; color: #dc3545; cursor: pointer; margin-left: 0.5rem; line-height: 1;">
-                        <span data-lucide="x" class="w-4 h-4"></span>
-                    </button>
-                </div>
-            `;
-            // Re-style the slot content for better visibility
-            slot.style.display = 'flex';
-            slot.style.alignItems = 'center';
-            slot.style.justifyContent = 'space-between';
-            slot.style.padding = '0.5rem 0.75rem';
-            slot.querySelector('.meal-title-text').style.margin = '0';
-            
-            // @ts-ignore
-            lucide.createIcons();
-            
-            // 3. Reset the global state and provide feedback
-            currentRecipeToAdd = null;
-            console.log('EVENT CREATED:', newMeal);
-            alertUser(`Successfully added "${newMeal.title}" to ${day}'s ${meal}!`);
-        } else if (mealCell && !currentRecipeToAdd) {
-             // Handle existing meal click or empty click (Future: opens modal to search/add)
-             console.log(`Clicked on ${mealCell.getAttribute('data-day')} ${mealCell.getAttribute('data-meal')}.`);
-        }
-
-        // Handle removal of a meal from the slot
         const removeBtn = e.target.closest('.remove-meal-btn');
-        if(removeBtn) {
-            const mealSlot = removeBtn.closest('.meal-slot');
-            if(mealSlot) {
-                const title = mealSlot.querySelector('.meal-title-text')?.textContent || 'This Meal';
-                // Reset styling
-                mealSlot.style.display = 'block';
-                mealSlot.style.justifyContent = 'initial';
-                mealSlot.style.padding = '0.5rem';
-                mealSlot.innerHTML = '<p class="meal-placeholder">Tap to add...</p>';
-                alertUser(`${title} removed from plan.`);
+
+        if (!isAuthReady) {
+            return UI.alertUser("Still connecting to the database. Please wait a moment.");
+        }
+        
+        if (removeBtn) {
+            // 1. Delete Meal Logic
+            const firestoreId = removeBtn.getAttribute('data-firestore-id');
+            const title = removeBtn.closest('.scheduled-meal-item')?.querySelector('.meal-title-text')?.textContent || 'This Meal';
+            if (firestoreId) {
+                deleteMealFromFirestore(firestoreId, title);
+            }
+        } else if (mealCell) {
+            const mealSlot = mealCell.querySelector('.meal-slot');
+            const existingMealId = mealSlot.getAttribute('data-meal-id');
+
+            if (currentRecipeToAdd && !existingMealId) {
+                // 2. Create Meal Logic
+                const day = mealCell.getAttribute('data-day');
+                const meal = mealCell.getAttribute('data-meal');
+                
+                const newMeal = {
+                    id: currentRecipeToAdd.id, // Recipe ID
+                    title: currentRecipeToAdd.title,
+                    day: day,
+                    meal: meal
+                };
+                
+                saveMealToFirestore(newMeal); // Save to Firestore
+                currentRecipeToAdd = null; // Reset global state
+
+            } else if (existingMealId) {
+                // Future: Open meal details modal for viewing/editing
+                UI.alertUser("This slot already has a meal. Click the 'X' to remove it.");
+            } else if (!currentRecipeToAdd) {
+                // User clicked an empty slot without selecting a recipe first
+                UI.alertUser("Please select a recipe first from the 'Recipes' view using the 'Add to Meal Plan' button.");
             }
         }
     });
+}
 
+async function initFirebase() {
+    try {
+        if (!firebaseConfig.projectId) {
+            console.error("FIREBASE ERROR: Configuration is missing 'projectId'.");
+            UI.renderUserInfo("DB Config Failed.");
+            return; 
+        }
 
-    // --- Utility Function ---
-    function alertUser(message) {
-        // Since we can't use alert(), we log and update the UI in a friendly way (future improvement: custom modal)
-        console.log("USER ALERT:", message);
+        appId = configAppId;
+        
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+        
+        setLogLevel('error');
+
+        // Sign in anonymously
+        await signInAnonymously(auth);
+
+        // Set up Auth State Listener
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                userId = user.uid;
+                isAuthReady = true;
+                UI.renderUserInfo(userId);
+                streamMeals();
+                console.log("Firebase initialized and listening for meals. User ID:", userId);
+            } else {
+                userId = crypto.randomUUID();
+                isAuthReady = true;
+                UI.renderUserInfo("Failed to authenticate. Using temporary ID.");
+            }
+        });
+
+    } catch (error) {
+        console.error("Firebase Initialization Error:", error);
+        UI.renderUserInfo("Initialization Failed.");
     }
 }
 
-/**
- * Main initialization function called on window load.
- */
 function initialize() {
     setupEventListeners();
-    // @ts-ignore
-    lucide.createIcons(); // Initialize Lucide Icons
-    
-    // 2. Start on Dashboard
+    lucide.createIcons();
+    initFirebase();
     UI.switchView('dashboard');
-    
-    // 3. Load initial data (Categories)
     UI.loadInitialCategories();
 }
 
-// Register the initialize function to run when the page content is fully loaded
 window.addEventListener('load', initialize);
+

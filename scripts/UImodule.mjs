@@ -18,8 +18,9 @@ export const elements = {
     backToCategoriesBtn: document.getElementById('back-to-categories'),
     recipeDetailsContainer: document.getElementById('recipe-details-container'),
     recipeDetailsContent: document.getElementById('recipe-details-content'),
-    calendarGrid: document.getElementById('calendar-grid'), // NEW
+    calendarGrid: document.getElementById('calendar-grid'), 
     recipeSearch: document.getElementById('recipe-search'),
+    userInfo: document.getElementById('user-info'), // NEW
 };
 
 /**
@@ -40,16 +41,24 @@ export function switchView(viewName) {
         activeButton.classList.add('active');
     }
     
-    if (viewName === 'recipes') {
-        showCategoriesGrid();
-    } else if (viewName === 'meal-plan') {
-        // Initialize or re-render the calendar when switching to meal plan view
-        renderCalendar();
-    }
-
     // Hide recipe details and sidebar when changing views
     toggleRecipeDetails(false);
     hideSidebar();
+}
+
+/**
+ * Renders the current user's ID in the sidebar. (NEW)
+ * @param {string} userId - The unique ID of the current authenticated user.
+ */
+export function renderUserInfo(userId) {
+    const statusText = userId ? 'Authenticated' : 'Anonymous';
+    const statusColor = userId ? 'var(--primary-green)' : 'var(--accent-orange)';
+    elements.userInfo.innerHTML = `
+        <div style="display: flex; justify-content: space-between;">
+            <p style="margin: 0;"><strong>Status:</strong> <span style="color: ${statusColor};">${statusText}</span></p>
+        </div>
+        <p style="margin-top: 0.5rem; font-size: 0.75rem;"><strong>User ID:</strong> ${userId}</p>
+    `;
 }
 
 export function showSidebar() {
@@ -67,8 +76,8 @@ export function showCategoriesGrid() {
     elements.categoriesGrid.style.display = 'grid'; 
     elements.recipesList.style.display = 'none';    
     elements.categoryError.style.display = 'none';
-    elements.recipeSearch.value = ''; // Clear search when returning to categories
-    toggleRecipeDetails(false); // Ensure details are hidden
+    elements.recipeSearch.value = ''; 
+    toggleRecipeDetails(false); 
 }
 
 export function showRecipesListView(categoryName) {
@@ -76,7 +85,7 @@ export function showRecipesListView(categoryName) {
     elements.categoriesGrid.style.display = 'none'; 
     elements.recipesList.style.display = 'block';   
     elements.categoryError.style.display = 'none';
-    toggleRecipeDetails(false); // Ensure details are hidden
+    toggleRecipeDetails(false); 
 }
 
 // --- CATEGORY LOADING ---
@@ -119,7 +128,7 @@ function renderCategories(categories) {
     showCategoriesGrid();
 }
 
-// --- RECIPE LIST LOADING ---
+// --- RECIPE LIST LOADING / RENDERING ---
 export async function loadRecipes(query, isCategory = true) {
     const title = isCategory ? `${query} Recipes` : `Search Results for "${query}"`;
     showRecipesListView(title);
@@ -171,24 +180,17 @@ function renderRecipes(recipes) {
     lucide.createIcons(); // Re-initialize icons for new content
 }
 
-// --- RECIPE DETAIL VIEW (NEW) ---
-
-/**
- * Renders the full details of a single recipe into the dedicated details container.
- * @param {object} recipe - The detailed recipe object from Spoonacular API.
- */
+// --- RECIPE DETAIL VIEW ---
 export function renderRecipeDetails(recipe) {
     const content = elements.recipeDetailsContent;
-    content.innerHTML = ''; // Clear previous content
+    content.innerHTML = ''; 
 
     const ingredientsList = recipe.extendedIngredients.map(ing => 
         `<li>${ing.original}</li>`
     ).join('');
 
-    // Safely extract instructions, handling null or missing fields
     let instructionsHtml = '';
     if (recipe.instructions) {
-        // Simple HTML string clean-up for the instructions (Spoonacular often returns HTML)
         const instructionsText = recipe.instructions
             .replace(/<\/?ol>/g, '')
             .replace(/<\/?li>/g, '<li>')
@@ -196,7 +198,6 @@ export function renderRecipeDetails(recipe) {
             .replace(/<\/?a[^>]*>/g, '');
         instructionsHtml = instructionsText;
     } else if (recipe.analyzedInstructions && recipe.analyzedInstructions.length > 0) {
-        // Fallback to step-by-step list
         instructionsHtml = `<ol>${recipe.analyzedInstructions[0].steps.map(step => `<li>${step.step}</li>`).join('')}</ol>`;
     } else {
         instructionsHtml = '<p>Instructions are currently unavailable for this recipe.</p>';
@@ -248,36 +249,32 @@ export function renderRecipeDetails(recipe) {
         </button>
     `;
     // @ts-ignore
-    lucide.createIcons(); // Re-initialize icons
+    lucide.createIcons(); 
     toggleRecipeDetails(true);
 }
 
-/**
- * Toggles the visibility and transition of the recipe details container. (NEW)
- * @param {boolean} show - True to show, False to hide.
- */
 export function toggleRecipeDetails(show) {
     if (show) {
         elements.recipeDetailsContainer.classList.add('active');
-        document.body.style.overflow = 'hidden'; // Prevent scrolling background
+        document.body.style.overflow = 'hidden'; 
     } else {
         elements.recipeDetailsContainer.classList.remove('active');
         document.body.style.overflow = '';
     }
 }
 
-// --- CALENDAR VIEW (NEW) ---
+// --- CALENDAR VIEW (UPDATED) ---
 
 /**
- * Renders the basic static structure for the meal planning calendar.
+ * Renders the calendar structure and populates meal slots with persisted data.
+ * @param {Array<Object>} scheduledMeals - Array of meal objects from Firestore.
  */
-export function renderCalendar() {
+export function renderCalendar(scheduledMeals) {
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const mealTimes = ['Breakfast', 'Lunch', 'Dinner'];
     
-    // Clear existing content
+    // Clear existing content and render header
     elements.calendarGrid.innerHTML = '';
-
-    // Create a row for the day headers
     const headerRow = document.createElement('div');
     headerRow.className = 'calendar-row header-row';
     days.forEach(day => {
@@ -285,24 +282,66 @@ export function renderCalendar() {
     });
     elements.calendarGrid.appendChild(headerRow);
 
-    // Create placeholders for meal slots (e.g., 3 meals per day)
-    const mealTimes = ['Breakfast', 'Lunch', 'Dinner'];
-
+    // Render meal rows and cells
     mealTimes.forEach(meal => {
         const mealRow = document.createElement('div');
         mealRow.className = 'calendar-row meal-row';
         
         days.forEach(day => {
             const cellId = `${day.toLowerCase()}-${meal.toLowerCase()}`;
+            const mealData = scheduledMeals.find(m => m.day === day && m.meal === meal);
+            
+            const cellContent = mealData 
+                ? generateMealSlotContent(mealData)
+                : '<p class="meal-placeholder">Tap to add...</p>';
+            
+            const slotDisplay = mealData ? 'flex' : 'block';
+            const slotJustify = mealData ? 'space-between' : 'initial';
+            const slotPadding = mealData ? '0.5rem 0.75rem' : '0.5rem';
+
             mealRow.innerHTML += `
                 <div class="calendar-cell meal-cell" id="${cellId}" data-day="${day}" data-meal="${meal}">
                     <div class="meal-label">${meal}</div>
-                    <div class="meal-slot">
-                        <p class="meal-placeholder">Tap to add...</p>
+                    <div class="meal-slot" 
+                        style="display: ${slotDisplay}; justify-content: ${slotJustify}; padding: ${slotPadding};"
+                        data-meal-id="${mealData ? mealData.id : ''}">
+                        ${cellContent}
                     </div>
                 </div>
             `;
         });
         elements.calendarGrid.appendChild(mealRow);
     });
+
+    // @ts-ignore
+    lucide.createIcons();
+}
+
+/**
+ * Generates the HTML for a scheduled meal item.
+ * @param {object} meal - Meal object including firestoreId, id (recipeId), title, day, meal.
+ * @returns {string} HTML string for the scheduled meal.
+ */
+function generateMealSlotContent(meal) {
+    return `
+        <div class="scheduled-meal-item" 
+             data-recipe-id="${meal.id}" 
+             data-firestore-id="${meal.firestoreId}">
+            <p class="meal-title-text" style="margin: 0;">${meal.title}</p>
+            <button class="remove-meal-btn" 
+                    data-firestore-id="${meal.firestoreId}" 
+                    style="background: none; border: none; padding: 0; color: white; cursor: pointer; margin-left: 0.5rem; line-height: 1;">
+                <span data-lucide="x" class="w-4 h-4"></span>
+            </button>
+        </div>
+    `;
+}
+
+/**
+ * Custom function to display transient user messages without using alert().
+ * @param {string} message 
+ */
+export function alertUser(message) {
+    console.log("USER ALERT:", message);
+    // Future implementation: Display a toast/snackbar at the bottom of the screen
 }

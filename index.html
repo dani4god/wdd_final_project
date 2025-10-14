@@ -47,9 +47,12 @@
             </button>
         </div>
 
-        <!-- Profile/Footer Section -->
+        <!-- Firebase User Info -->
         <div class="sidebar-footer">
-            <button data-view="profile" class="nav-item">
+            <div id="user-info" class="user-info-section">
+                <strong>Status:</strong> Initializing...<br>
+            </div>
+            <button data-view="profile" class="nav-item" style="margin-top: 1rem;">
                 <span data-lucide="user" class="nav-item-icon"></span>
                 <span>Profile</span>
             </button>
@@ -75,13 +78,13 @@
             <section id="dashboard-view" data-view-content class="content-card">
                 <h3 class="card-title">Welcome Back!</h3>
                 <p style="font-size: 1.125rem;">Use the navigation to plan your meals, find new recipes, and create your grocery list.</p>
-                <div class="accent-message" style="border-left: 4px solid var(--accent-orange); padding-left: 1rem; margin-top: 1rem; background-color: #fff8e1; border-radius: 0.3rem;">
-                    <p style="font-weight: bold; margin-bottom: 0;">Week 6 Feature Complete!</p>
-                    <p style="margin-top: 0.25rem;">Navigate to **Recipes**, click a card to see details, then click **'Add to Meal Plan'** to schedule it on the calendar.</p>
+                <div class="accent-message" style="border-left: 4px solid var(--primary-green); padding-left: 1rem; margin-top: 1rem; background-color: #e8f5e9; border-radius: 0.3rem;">
+                    <p style="font-weight: bold; margin-bottom: 0;">Week 7: Data Persistence Complete!</p>
+                    <p style="margin-top: 0.25rem;">Your meal plan is now **saving in real-time to the database**. Try adding a meal and refreshing the page to see it persist.</p>
                 </div>
             </section>
 
-            <!-- Recipes View - Where we display categories from API -->
+            <!-- Recipes View -->
             <section id="recipes-view" data-view-content class="content-card">
                 <h3 id="recipes-title" class="card-title">Recipe Categories</h3>
                 
@@ -100,7 +103,7 @@
 
                 <!-- 2. Recipes List (Hidden State) -->
                 <div id="recipes-list" class="content-card" style="display:none; padding: 0;">
-                    <button id="back-to-categories" class="nav-item" style="background-color: var(--primary-green); color: white; margin-bottom: 1rem; padding: 0.5rem 1rem; width: auto; max-width: 250px;">
+                    <button id="back-to-categories" class="nav-item" style="background-color: var(--primary-dark); color: white; margin-bottom: 1rem; padding: 0.5rem 1rem; width: auto; max-width: 250px;">
                         <span data-lucide="chevron-left" class="nav-item-icon" style="margin-right: 0.25rem;"></span>
                         Back to Categories
                     </button>
@@ -114,17 +117,17 @@
             <!-- Meal Plan View -->
             <section id="meal-plan-view" data-view-content class="content-card" style="display:none;">
                 <h3 class="card-title">Weekly Meal Plan</h3>
-                <p style="font-size: 1rem; color:#6c757d;">Click an empty slot after selecting a recipe to add it to your plan.</p>
+                <p style="font-size: 1rem; color:#6c757d;">Click an empty slot after selecting a recipe to add it, or click a scheduled meal to view/remove it.</p>
                 
                 <div id="calendar-grid" class="calendar-grid">
-                    <!-- Calendar structure will be rendered here by UI.renderCalendar() -->
+                    <!-- Calendar structure and scheduled meals will be rendered here -->
                 </div>
             </section>
 
             <!-- Grocery List View -->
             <section id="grocery-list-view" data-view-content class="content-card" style="display:none;">
                 <h3 class="card-title">Grocery List</h3>
-                <p style="font-size: 1.125rem; color:#6c757d;">This list will be auto-compiled from selected recipes (Week 7).</p>
+                <p style="font-size: 1.125rem; color:#6c757d;">This feature will be fully implemented once meal planning is complete. It will compile ingredients from your plan automatically.</p>
             </section>
 
             <!-- Profile View -->
